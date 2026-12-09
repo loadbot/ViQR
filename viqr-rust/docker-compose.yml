@@ -1,0 +1,47 @@
+services:
+  viqr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: viqr-api
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      CACHE_MAX_ENTRIES: "${CACHE_MAX_ENTRIES:-4096}"
+      CACHE_MAX_MB: "${CACHE_MAX_MB:-64}"
+      RATE_LIMIT_PER_MIN: "${RATE_LIMIT_PER_MIN:-60}"
+      MAX_DISTINCT_ACCOUNTS: "${MAX_DISTINCT_ACCOUNTS:-8}"
+      MAX_PNG_SIZE: "${MAX_PNG_SIZE:-1200}"
+      MAX_SVG_SIZE: "${MAX_SVG_SIZE:-2000}"
+      TRUST_PROXY_HEADERS: "true"
+      QR_SIGNING_SECRET: "${QR_SIGNING_SECRET:-}"
+      REQUIRE_SIGNATURE: "${REQUIRE_SIGNATURE:-false}"
+      CANONICAL_ORIGIN: "${CANONICAL_ORIGIN:-}"
+      SEO_NOINDEX: "${SEO_NOINDEX:-false}"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    networks:
+      - tunnel_net
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: viqr-cloudflared
+    restart: unless-stopped
+    depends_on:
+      viqr:
+        condition: service_healthy
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
+    networks:
+      - tunnel_net
+
+networks:
+  tunnel_net:
+    driver: bridge
